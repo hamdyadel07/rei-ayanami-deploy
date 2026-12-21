@@ -238,9 +238,9 @@ let nameCfg = fs.readFileSync('config.js', 'utf8')
 const nameEdits = [
   ["    name: 'Rei Ayanami',", "    name: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
   ["    footer: 'MAGI | UNIT-00',", "    footer: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
-  ["    header: '「 00 」 𝐑𝐞𝐢 𝐀𝐲𝐚𝐧𝐚𝐦𝐢',", "    header: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪 「 ن 」',"],
-  ["    footer: '𝙼𝙰𝙶𝙸 ⦂ 𝚄𝙽𝙸𝚃-𝟶𝟶',", "    footer: '',"],
-  ["      title: 'Rei Ayanami | UNIT-00',", "      title: '',"],
+  ["    header: '「 00 」 𝐑𝐞𝐢 𝐀𝐲𝐚𝐧𝐚𝐦𝐢',", "    header: '「 ن 」 𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
+  ["    footer: '𝙼𝙰𝙶𝙸 ⦂ 𝚄𝙽𝙸𝚃-𝟶𝟶',", "    footer: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
+  ["      title: 'Rei Ayanami | UNIT-00',", "      title: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
   ["      subtitle: 'MAGI System',", "      subtitle: 'Natasha',"],
   ["  wakeWords: ['rei', 'ري'],", "  wakeWords: ['rei', 'ري', 'natasha', 'ناتاشا'],"]
 ]
@@ -362,20 +362,20 @@ let rotCfg = fs.readFileSync('config.js', 'utf8')
 const rotAnchor = "      thumbnail: './image/rei.png'"
 if (!rotCfg.includes(rotAnchor)) fail('reply card thumbnail anchor missing')
 rotCfg = rotCfg.replace(rotAnchor, [
-  "      thumbnail: './profile/card-1.jpg',",
+  "      thumbnail: './profile/natasha-1.jpg',",
   "      rotateThumbs: [",
-  "        './profile/card-1.jpg',",
-  "        './profile/card-2.jpg',",
-  "        './profile/card-3.jpg',",
-  "        './profile/card-4.jpg',",
-  "        './profile/card-5.jpg',",
-  "        './profile/card-6.jpg',",
-  "        './profile/card-7.jpg'",
+  "        './profile/natasha-1.jpg',",
+  "        './profile/natasha-2.jpg',",
+  "        './profile/natasha-3.jpg',",
+  "        './profile/natasha-4.jpg',",
+  "        './profile/natasha-5.jpg',",
+  "        './profile/natasha-6.jpg',",
+  "        './profile/natasha-7.jpg'",
   "      ]"
 ].join('\n'))
 const bootAnchor = "    bootImage: './image/text.png',"
 if (!rotCfg.includes(bootAnchor)) fail('bootImage anchor missing')
-rotCfg = rotCfg.replace(bootAnchor, "    bootImage: './profile/card-1.jpg',")
+rotCfg = rotCfg.replace(bootAnchor, "    bootImage: './profile/natasha-1.jpg',")
 fs.writeFileSync('config.js', rotCfg)
 console.log('[patch] reply card rotates natasha-1..4 per message; boot image is natasha-1')
 
@@ -428,86 +428,80 @@ welSrc = welSrc.replace(posAnchor, "const AVATAR_POS = {\n  centerX: 0.1917,\n  
 fs.writeFileSync('units/toggles/welcome.js', welSrc)
 console.log('[patch] welcome/leave cards use the Natasha art; avatar circle moved to the clear corner')
 
+console.log('[patch] done')
 
-// 17) replies carry a big full-width picture card (externalAdReply, large thumbnail), no source line, Natasha name
+// 17) reply card: 14 photos, rotation for every reply; no cropping anywhere
 let cardCfg = fs.readFileSync('config.js', 'utf8')
-const cardSubAnchor = "      subtitle: 'Natasha',"
-if (!cardCfg.includes(cardSubAnchor)) fail('reply card subtitle anchor missing')
-cardCfg = cardCfg.replace(cardSubAnchor, "      subtitle: '',")
-const cardSrcAnchor = "      sourceUrl: 'https://github.com',"
-if (!cardCfg.includes(cardSrcAnchor)) fail('reply card source anchor missing')
-cardCfg = cardCfg.replace(cardSrcAnchor, "      sourceUrl: '',")
+const photoList = []
+for (let i = 1; i <= 18; i++) photoList.push("        './profile/photo-" + i + ".jpg'")
+const cardBlock = [
+  'replyCard: {',
+  '      enabled: true,',
+  "      title: '',",
+  "      subtitle: '',",
+  "      sourceUrl: '',",
+  "      thumbnail: './profile/photo-1.jpg',",
+  '      rotateThumbs: [',
+  photoList.join(',\n'),
+  '      ]',
+  '    }'
+].join('\n')
+const cardRe = /replyCard: \{[\s\S]*?\n    \}/
+if (!cardRe.test(cardCfg)) fail('replyCard block not found')
+cardCfg = cardCfg.replace(cardRe, cardBlock)
+const bootOld = "    bootImage: './profile/natasha-1.jpg',"
+if (!cardCfg.includes(bootOld)) fail('boot image anchor missing')
+cardCfg = cardCfg.replace(bootOld, "    bootImage: './profile/photo-1.jpg',")
 fs.writeFileSync('config.js', cardCfg)
-console.log('[patch] reply card: no source line, Natasha name on title and subtitle')
+console.log('[patch] reply card rotates all 14 photos; boot image is photo-1')
 
-let sock6 = fs.readFileSync('magi/socket.js', 'utf8')
-const cardStartX = "    if (card?.enabled && thumbSource) {"
-const cardEndX = "    return sock.sendMessage(jid, { text, mentions }, { quoted: quotedRaw, raw: true, ...options })"
-const cs = sock6.indexOf(cardStartX)
-const ce = sock6.indexOf(cardEndX, cs + 1)
-if (cs < 0 || ce < 0) fail('reply card block not found')
-const newCardBlockX = [
-  "    if (card?.enabled && (options.imageSource || thumbSource)) {",
+// 18) reply = full image message with the text as caption (square, uncropped, old-card geometry)
+let sockImg = fs.readFileSync('magi/socket.js', 'utf8')
+const cardStart = sockImg.indexOf("    if (card?.enabled && thumbSource) {")
+const cardEndMarker = "    return sock.sendMessage(jid, { text, mentions }, { quoted: quotedRaw, raw: true, ...options })"
+const cardEnd = sockImg.indexOf(cardEndMarker)
+if (cardStart < 0 || cardEnd < 0 || cardEnd < cardStart) fail('reply card block anchors missing')
+const newCard = [
+  "    if (card?.enabled && (thumbSource || options.imageSource)) {",
   "      try {",
-  "        const rawThumb = options.imageSource || thumbSource",
-  "        const thumbBuf = Buffer.isBuffer(rawThumb)",
-  "          ? await resizeImage(rawThumb, 1000, 676, 'jpeg', 82)",
-  "          : await resizeImage(/^https?:\\/\\//i.test(String(rawThumb)) ? String(rawThumb) : path.resolve(process.cwd(), String(rawThumb)), 1000, 676, 'jpeg', 82)",
-  "        if (thumbBuf?.length) {",
-  "          const cardContext = {",
-  "            mentionedJid: mentions,",
-  "            externalAdReply: {",
-  "              title: card.title || '',",
-  "              body: card.subtitle || '',",
-  "              thumbnail: thumbBuf,",
-  "              mediaType: 1,",
-  "              renderLargerThumbnail: true,",
-  "              showAdAttribution: false,",
-  "              sourceUrl: ''",
-  "            }",
-  "          }",
-  "          return await sock.sendMessage(jid, { text, mentions, contextInfo: cardContext }, { quoted: quotedRaw })",
+  "        const rawThumb = thumbSource || options.imageSource",
+  "        const isRemote = !Buffer.isBuffer(rawThumb) && /^https?:\\/\\//i.test(String(rawThumb))",
+  "        const imgData = Buffer.isBuffer(rawThumb)",
+  "          ? rawThumb",
+  "          : isRemote",
+  "            ? { url: String(rawThumb) }",
+  "            : fs.readFileSync(path.resolve(process.cwd(), String(rawThumb)))",
+  "        const captionLimit = 900",
+  "        if (text.length <= captionLimit) {",
+  "          return await sock.sendMessage(jid, { image: imgData, caption: text, mentions }, { quoted: quotedRaw })",
   "        }",
+  "        await sock.sendMessage(jid, { image: imgData }, { quoted: quotedRaw })",
+  "        return await sock.sendMessage(jid, { text, mentions }, { quoted: quotedRaw, raw: true, ...options })",
   "      } catch (err) {",
-  "        console.error('[ReplyCard Error]', err?.message || err)",
+  "        console.error('[ReplyImage Error]', err?.message || err)",
   "      }",
   "    }",
+  ""
 ].join('\n')
-sock6 = sock6.slice(0, cs) + newCardBlockX + '\n\n' + sock6.slice(ce)
+sockImg = sockImg.slice(0, cardStart) + newCard + sockImg.slice(cardEnd)
+fs.writeFileSync('magi/socket.js', sockImg)
+console.log('[patch] replies send the photo as a full image with the text as its caption')
 
-const menuSendAnchorX = "    return this.#sock.sendMessage(jid, { text: this.#plainText() }, { quoted: quoted?.raw || quoted, ...options })"
-if (!sock6.includes(menuSendAnchorX)) fail('interactive send anchor missing')
-const newMenuSendX = [
-  "    return await this.#sock.reply(jid, this.#plainText(), quoted, { raw: true })",
-].join('\n')
-sock6 = sock6.replace(menuSendAnchorX, newMenuSendX)
-fs.writeFileSync('magi/socket.js', sock6)
-console.log('[patch] menu replies use the same rotating picture card as every other reply')
-
-// 18) selftest can send one reply-card message and report the exact payload fields it carried
-let webSrc4 = fs.readFileSync('magi/web.js', 'utf8')
-if (!webSrc4.includes("          const diagText = url.searchParams.get('text') || ('self-test ' + new Date().toISOString())")) fail('selftest anchor missing')
-webSrc4 = webSrc4.replace("          const diagText = url.searchParams.get('text') || ('self-test ' + new Date().toISOString())", [
+// 19) selftest can send one card and report the payload it produced
+let webImg = fs.readFileSync('magi/web.js', 'utf8')
+const cardDiagAnchor = "          const diagText = url.searchParams.get('text')"
+if (!webImg.includes(cardDiagAnchor)) fail('selftest text anchor missing')
+const cardDiag = [
   "          if (url.searchParams.get('card') === '1') {",
   "            const cardMsg = await diagEntry.sock.reply(diagPhone + '@s.whatsapp.net', 'اختبار الكارت', null, {})",
-  "            const cardCtx = cardMsg?.message?.extendedTextMessage?.contextInfo || null",
-  "            const cardAd = cardCtx?.externalAdReply || null",
-  "            return sendJson(res, 200, {",
-  "              ok: true,",
-  "              id: cardMsg?.key?.id || null,",
-  "              messageKeys: cardMsg?.message ? Object.keys(cardMsg.message) : null,",
-  "              ad: cardAd ? {",
-  "                title: cardAd.title || null,",
-  "                body: cardAd.body || null,",
-  "                renderLargerThumbnail: cardAd.renderLargerThumbnail ?? null,",
-  "                sourceUrl: cardAd.sourceUrl ?? null,",
-  "                mediaType: cardAd.mediaType ?? null,",
-  "                thumbBytes: cardAd.thumbnail ? cardAd.thumbnail.length : 0",
-  "              } : null",
-  "            })",
-  "          }"
-].join('\n') + '\n' + "          const diagText = url.searchParams.get('text') || ('self-test ' + new Date().toISOString())")
-fs.writeFileSync('magi/web.js', webSrc4)
-console.log('[patch] selftest can verify the card payload')
+  "            const cardKeys = cardMsg?.message ? Object.keys(cardMsg.message) : null",
+  "            const cardImg = cardMsg?.message?.imageMessage || null",
+  "            return sendJson(res, 200, { ok: true, id: cardMsg?.key?.id || null, messageKeys: cardKeys, image: cardImg ? { mimetype: cardImg.mimetype || null, width: cardImg.width || null, height: cardImg.height || null, captionLength: (cardImg.caption || '').length } : null, info: diagInfo })",
+  "          }",
+  cardDiagAnchor
+].join('\n')
+webImg = webImg.replace(cardDiagAnchor, cardDiag)
+fs.writeFileSync('magi/web.js', webImg)
+console.log('[patch] selftest card=1 reports the reply payload')
 
 console.log('[patch] done')
