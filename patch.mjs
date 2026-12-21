@@ -367,7 +367,10 @@ rotCfg = rotCfg.replace(rotAnchor, [
   "        './profile/natasha-1.jpg',",
   "        './profile/natasha-2.jpg',",
   "        './profile/natasha-3.jpg',",
-  "        './profile/natasha-4.jpg'",
+  "        './profile/natasha-4.jpg',",
+  "        './profile/natasha-5.jpg',",
+  "        './profile/natasha-6.jpg',",
+  "        './profile/natasha-7.jpg'",
   "      ]"
 ].join('\n'))
 const bootAnchor = "    bootImage: './image/text.png',"
@@ -411,5 +414,18 @@ if (!lastCfg.includes("browser: ['Rei-Unit00'")) fail('browser anchor missing')
 lastCfg = lastCfg.replace("browser: ['Rei-Unit00'", "browser: ['Natasha-Unit00'")
 fs.writeFileSync('config.js', lastCfg)
 console.log('[patch] remaining old-name strings replaced (.lid footer, sticker pack, browser)')
+
+// 16) group welcome/leave cards: Natasha art instead of the Rei art
+for (const tpl of ['image/welcome_ar.png', 'image/welcome_en.png', 'image/bye_ar.png', 'image/bye_en.png']) {
+  if (!fs.existsSync(tpl)) fail('welcome template missing: ' + tpl)
+  if (!fs.existsSync('image/welcome_natasha.png')) fail('natasha welcome template missing')
+  fs.copyFileSync('image/welcome_natasha.png', tpl)
+}
+let welSrc = fs.readFileSync('units/toggles/welcome.js', 'utf8')
+const posAnchor = "const AVATAR_POS = {\n  centerX: 0.297,\n  centerY: 0.372,\n  diameter: 0.29\n}"
+if (!welSrc.includes(posAnchor)) fail('avatar position anchor missing')
+welSrc = welSrc.replace(posAnchor, "const AVATAR_POS = {\n  centerX: 0.1917,\n  centerY: 0.1917,\n  diameter: 0.2210\n}")
+fs.writeFileSync('units/toggles/welcome.js', welSrc)
+console.log('[patch] welcome/leave cards use the Natasha art; avatar circle moved to the clear corner')
 
 console.log('[patch] done')
