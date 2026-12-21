@@ -362,20 +362,20 @@ let rotCfg = fs.readFileSync('config.js', 'utf8')
 const rotAnchor = "      thumbnail: './image/rei.png'"
 if (!rotCfg.includes(rotAnchor)) fail('reply card thumbnail anchor missing')
 rotCfg = rotCfg.replace(rotAnchor, [
-  "      thumbnail: './profile/natasha-1.jpg',",
+  "      thumbnail: './profile/card-1.jpg',",
   "      rotateThumbs: [",
-  "        './profile/natasha-1.jpg',",
-  "        './profile/natasha-2.jpg',",
-  "        './profile/natasha-3.jpg',",
-  "        './profile/natasha-4.jpg',",
-  "        './profile/natasha-5.jpg',",
-  "        './profile/natasha-6.jpg',",
-  "        './profile/natasha-7.jpg'",
+  "        './profile/card-1.jpg',",
+  "        './profile/card-2.jpg',",
+  "        './profile/card-3.jpg',",
+  "        './profile/card-4.jpg',",
+  "        './profile/card-5.jpg',",
+  "        './profile/card-6.jpg',",
+  "        './profile/card-7.jpg'",
   "      ]"
 ].join('\n'))
 const bootAnchor = "    bootImage: './image/text.png',"
 if (!rotCfg.includes(bootAnchor)) fail('bootImage anchor missing')
-rotCfg = rotCfg.replace(bootAnchor, "    bootImage: './profile/natasha-1.jpg',")
+rotCfg = rotCfg.replace(bootAnchor, "    bootImage: './profile/card-1.jpg',")
 fs.writeFileSync('config.js', rotCfg)
 console.log('[patch] reply card rotates natasha-1..4 per message; boot image is natasha-1')
 
@@ -451,8 +451,8 @@ const newCardBlockX = [
   "      try {",
   "        const rawThumb = options.imageSource || thumbSource",
   "        const thumbBuf = Buffer.isBuffer(rawThumb)",
-  "          ? await resizeImage(rawThumb, 800, 800, 'jpeg', 78)",
-  "          : await resizeImage(/^https?:\\/\\//i.test(String(rawThumb)) ? String(rawThumb) : path.resolve(process.cwd(), String(rawThumb)), 800, 800, 'jpeg', 78)",
+  "          ? await resizeImage(rawThumb, 1000, 676, 'jpeg', 82)",
+  "          : await resizeImage(/^https?:\\/\\//i.test(String(rawThumb)) ? String(rawThumb) : path.resolve(process.cwd(), String(rawThumb)), 1000, 676, 'jpeg', 82)",
   "        if (thumbBuf?.length) {",
   "          const cardContext = {",
   "            mentionedJid: mentions,",
@@ -478,21 +478,11 @@ sock6 = sock6.slice(0, cs) + newCardBlockX + '\n\n' + sock6.slice(ce)
 const menuSendAnchorX = "    return this.#sock.sendMessage(jid, { text: this.#plainText() }, { quoted: quoted?.raw || quoted, ...options })"
 if (!sock6.includes(menuSendAnchorX)) fail('interactive send anchor missing')
 const newMenuSendX = [
-  "    const menuBody = this.#plainText()",
-  "    const menuImg = this.#media?.image",
-  "    if (menuImg) {",
-  "      const menuSrc = Buffer.isBuffer(menuImg) ? menuImg : (menuImg?.url || menuImg)",
-  "      try {",
-  "        return await this.#sock.reply(jid, menuBody, quoted, { raw: true, imageSource: menuSrc })",
-  "      } catch (menuErr) {",
-  "        console.log('[MENU-IMG] failed: ' + menuErr.message)",
-  "      }",
-  "    }",
-  "    return await this.#sock.sendMessage(jid, { text: menuBody }, { quoted: quoted?.raw || quoted, ...options })",
+  "    return await this.#sock.reply(jid, this.#plainText(), quoted, { raw: true })",
 ].join('\n')
 sock6 = sock6.replace(menuSendAnchorX, newMenuSendX)
 fs.writeFileSync('magi/socket.js', sock6)
-console.log('[patch] menu replies use the same big picture card with their category image')
+console.log('[patch] menu replies use the same rotating picture card as every other reply')
 
 // 18) selftest can send one reply-card message and report the exact payload fields it carried
 let webSrc4 = fs.readFileSync('magi/web.js', 'utf8')
