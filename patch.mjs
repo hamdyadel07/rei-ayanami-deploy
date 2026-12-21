@@ -428,4 +428,55 @@ welSrc = welSrc.replace(posAnchor, "const AVATAR_POS = {\n  centerX: 0.1917,\n  
 fs.writeFileSync('units/toggles/welcome.js', welSrc)
 console.log('[patch] welcome/leave cards use the Natasha art; avatar circle moved to the clear corner')
 
+
+// 17) every menu reply carries its category picture (image message first, then the plain-text list)
+let menuSrc = fs.readFileSync('units/system/menu.js', 'utf8')
+const menuAnchor = [
+  "const MENU_IMAGES = {",
+  "  default: './image/menu.png',",
+  "  system: './image/system.png',",
+  "  group: './image/group.png',",
+  "  download: './image/download.png',",
+  "  owner: './image/owner.png',",
+  "  tools: './image/tools.png',",
+  "  ai: './image/ai.png',",
+  "  fun: './image/fun.png',",
+  "  media: './image/media.png'",
+  "}",
+].join('\n')
+if (!menuSrc.includes(menuAnchor)) fail('menu image anchor missing')
+const menuNew = [
+  "const MENU_IMAGES = {",
+  "  default: './profile/natasha-1.jpg',",
+  "  system: './profile/natasha-2.jpg',",
+  "  group: './profile/natasha-3.jpg',",
+  "  download: './profile/natasha-4.jpg',",
+  "  owner: './profile/natasha-2.jpg',",
+  "  tools: './profile/natasha-6.jpg',",
+  "  ai: './profile/natasha-7.jpg',",
+  "  fun: './profile/natasha-5.jpg',",
+  "  media: './profile/natasha-6.jpg'",
+  "}",
+].join('\n')
+menuSrc = menuSrc.replace(menuAnchor, menuNew)
+fs.writeFileSync('units/system/menu.js', menuSrc)
+console.log('[patch] menu categories point at the Natasha pictures')
+
+let sock5 = fs.readFileSync('magi/socket.js', 'utf8')
+const menuSendAnchor = "    return this.#sock.sendMessage(jid, { text: this.#plainText() }, { quoted: quoted?.raw || quoted, ...options })"
+if (!sock5.includes(menuSendAnchor)) fail('interactive send anchor missing')
+const menuSendNew = [
+  "    if (this.#media?.image) {",
+  "      try {",
+  "        await this.#sock.sendMessage(jid, { image: this.#media.image }, { quoted: quoted?.raw || quoted })",
+  "      } catch (imgErr) {",
+  "        console.log('[MENU-IMG] failed: ' + imgErr.message)",
+  "      }",
+  "    }",
+  "    return this.#sock.sendMessage(jid, { text: this.#plainText() }, { quoted: quoted?.raw || quoted, ...options })",
+].join('\n')
+sock5 = sock5.replace(menuSendAnchor, menuSendNew)
+fs.writeFileSync('magi/socket.js', sock5)
+console.log('[patch] menu replies send the category image before the text')
+
 console.log('[patch] done')
