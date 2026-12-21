@@ -453,7 +453,7 @@ const bootOld = "    bootImage: './profile/natasha-1.jpg',"
 if (!cardCfg.includes(bootOld)) fail('boot image anchor missing')
 cardCfg = cardCfg.replace(bootOld, "    bootImage: './profile/photo-1.jpg',")
 fs.writeFileSync('config.js', cardCfg)
-console.log('[patch] reply card rotates all 14 photos; boot image is photo-1')
+console.log('[patch] reply card rotates all 18 photos; boot image is photo-1')
 
 // 18) reply = full image message with the text as caption (square, uncropped, old-card geometry)
 let sockImg = fs.readFileSync('magi/socket.js', 'utf8')
@@ -503,5 +503,94 @@ const cardDiag = [
 webImg = webImg.replace(cardDiagAnchor, cardDiag)
 fs.writeFileSync('magi/web.js', webImg)
 console.log('[patch] selftest card=1 reports the reply payload')
+
+console.log('[patch] done')
+
+// 20) safety config: no first-contact messages, hard caps on sending
+let safeCfg = fs.readFileSync('config.js', 'utf8')
+const chanAnchor = "  channel: {\n    enabled: false,"
+if (!safeCfg.includes(chanAnchor)) fail('channel anchor missing')
+safeCfg = safeCfg.replace(chanAnchor, [
+  '  safety: {',
+  '    firstContactOnly: true,',
+  '    maxPerMinute: 12,',
+  '    maxPerChatPerMinute: 6',
+  '  },',
+  chanAnchor
+].join('\n'))
+fs.writeFileSync('config.js', safeCfg)
+console.log('[patch] safety block added (no first contact, 12/min total, 6/min per chat)')
+
+// 21) remove the newsletter auto-follow: it pinged an external server on every connect and followed channels
+let sockSafe = fs.readFileSync('magi/socket.js', 'utf8')
+const nlStart = sockSafe.indexOf("  if (sock?.ev && !sock._sInit) {")
+const nlEnd = sockSafe.lastIndexOf("  return sock")
+if (nlStart < 0 || nlEnd < 0 || nlEnd < nlStart) fail('newsletter auto-follow anchors missing')
+const removed = sockSafe.slice(nlStart, nlEnd)
+if (!removed.includes('newsletterFollow')) fail('newsletter auto-follow block not where expected')
+sockSafe = sockSafe.slice(0, nlStart) + "  // newsletter auto-follow removed: it called an external server and followed channels on every connect\n\n" + sockSafe.slice(nlEnd)
+console.log('[patch] newsletter auto-follow removed')
+
+// 22) send gate: no message to a chat that never messaged first (own chat exempt) + rate caps
+const gateAnchor = "  sock.rich = (opts = {}) => new RichMessageBuilder(sock, { tempDir, ...opts })"
+if (!sockSafe.includes(gateAnchor)) fail('send gate anchor missing')
+const gate = [
+  "  const safety = cfg.safety || {}",
+  "  const inboundSeen = new Set()",
+  "  const ownNumber = (value) => String(value || '').split(':')[0].split('@')[0]",
+  "  const isOwnChat = (jid) => {",
+  "    const num = ownNumber(jid)",
+  "    if (!num) return false",
+  "    return num === ownNumber(sock.user?.id) || num === ownNumber(sock.user?.lid)",
+  "  }",
+  "  if (sock?.ev) {",
+  "    sock.ev.on('messages.upsert', (packet) => {",
+  "      try {",
+  "        for (const m of (packet?.messages || [])) {",
+  "          const mjid = m?.key?.remoteJid",
+  "          if (mjid && !m.key.fromMe) inboundSeen.add(mjid)",
+  "        }",
+  "      } catch {}",
+  "    })",
+  "  }",
+  "  const rawSendMessage = sock.sendMessage.bind(sock)",
+  "  const sendLog = new Map()",
+  "  const sendGlobal = []",
+  "  sock.sendMessage = async function (jid, content = {}, options = {}) {",
+  "    try {",
+  "      if (safety.firstContactOnly !== false && !isOwnChat(jid) && !inboundSeen.has(jid)) {",
+  "        console.log('[SAFETY] blocked first-contact send -> ' + String(jid))",
+  "        return null",
+  "      }",
+  "      const nowTs = Date.now()",
+  "      const perChatMax = Number(safety.maxPerChatPerMinute ?? 0)",
+  "      const globalMax = Number(safety.maxPerMinute ?? 0)",
+  "      if (perChatMax) {",
+  "        const arr = (sendLog.get(jid) || []).filter((t) => nowTs - t < 60000)",
+  "        if (arr.length >= perChatMax) {",
+  "          console.log('[SAFETY] blocked: per-chat cap -> ' + String(jid))",
+  "          return null",
+  "        }",
+  "        arr.push(nowTs)",
+  "        sendLog.set(jid, arr)",
+  "      }",
+  "      if (globalMax) {",
+  "        while (sendGlobal.length && nowTs - sendGlobal[0] >= 60000) sendGlobal.shift()",
+  "        if (sendGlobal.length >= globalMax) {",
+  "          console.log('[SAFETY] blocked: global cap')",
+  "          return null",
+  "        }",
+  "        sendGlobal.push(nowTs)",
+  "      }",
+  "    } catch (err) {",
+  "      console.log('[SAFETY] gate error: ' + (err?.message || err))",
+  "    }",
+  "    return rawSendMessage(jid, content, options)",
+  "  }",
+  gateAnchor
+].join('\n')
+sockSafe = sockSafe.replace(gateAnchor, gate)
+fs.writeFileSync('magi/socket.js', sockSafe)
+console.log('[patch] send gate installed (no first contact, own chat exempt, rate caps)')
 
 console.log('[patch] done')
