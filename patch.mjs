@@ -25,7 +25,7 @@ if (fs.existsSync('units/owner/extractor.js')) {
 const stub = [
   '// patched: deleted-message reveal disabled',
   'export function cacheMessageForAntiDelete () {}',
-  'export async function handleAntiDelete () { return true }',
+  'export async function handleAntiDelete () { return false }',
   "export default { id: 'toggles.antidelete', disabled: true, category: 'group', actions: {} }",
   ''
 ].join('\n')
