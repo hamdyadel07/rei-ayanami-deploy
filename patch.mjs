@@ -238,9 +238,9 @@ let nameCfg = fs.readFileSync('config.js', 'utf8')
 const nameEdits = [
   ["    name: 'Rei Ayanami',", "    name: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
   ["    footer: 'MAGI | UNIT-00',", "    footer: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
-  ["    header: '「 00 」 𝐑𝐞𝐢 𝐀𝐲𝐚𝐧𝐚𝐦𝐢',", "    header: '「 ن 」 𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
-  ["    footer: '𝙼𝙰𝙶𝙸 ⦂ 𝚄𝙽𝙸𝚃-𝟶𝟶',", "    footer: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
-  ["      title: 'Rei Ayanami | UNIT-00',", "      title: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
+  ["    header: '「 00 」 𝐑𝐞𝐢 𝐀𝐲𝐚𝐧𝐚𝐦𝐢',", "    header: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪 「 ن 」',"],
+  ["    footer: '𝙼𝙰𝙶𝙸 ⦂ 𝚄𝙽𝙸𝚃-𝟶𝟶',", "    footer: '',"],
+  ["      title: 'Rei Ayanami | UNIT-00',", "      title: '',"],
   ["      subtitle: 'MAGI System',", "      subtitle: 'Natasha',"],
   ["  wakeWords: ['rei', 'ري'],", "  wakeWords: ['rei', 'ري', 'natasha', 'ناتاشا'],"]
 ]
@@ -433,7 +433,7 @@ console.log('[patch] welcome/leave cards use the Natasha art; avatar circle move
 let cardCfg = fs.readFileSync('config.js', 'utf8')
 const cardSubAnchor = "      subtitle: 'Natasha',"
 if (!cardCfg.includes(cardSubAnchor)) fail('reply card subtitle anchor missing')
-cardCfg = cardCfg.replace(cardSubAnchor, "      subtitle: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',")
+cardCfg = cardCfg.replace(cardSubAnchor, "      subtitle: '',")
 const cardSrcAnchor = "      sourceUrl: 'https://github.com',"
 if (!cardCfg.includes(cardSrcAnchor)) fail('reply card source anchor missing')
 cardCfg = cardCfg.replace(cardSrcAnchor, "      sourceUrl: '',")
@@ -457,8 +457,8 @@ const newCardBlockX = [
   "          const cardContext = {",
   "            mentionedJid: mentions,",
   "            externalAdReply: {",
-  "              title: card.title || cfg.bot.name,",
-  "              body: card.subtitle || cfg.bot.footer,",
+  "              title: card.title || '',",
+  "              body: card.subtitle || '',",
   "              thumbnail: thumbBuf,",
   "              mediaType: 1,",
   "              renderLargerThumbnail: true,",
