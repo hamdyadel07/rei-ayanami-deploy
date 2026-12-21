@@ -10,6 +10,7 @@ RUN git clone https://github.com/youssf354/Rei-Ayanami-Bot.git . \
  && git checkout 0394a7921b4802c602334474ce476d4c72ad3eb1 \
  && rm -rf .git
 
+COPY profile /app/profile
 COPY patch.mjs /app/patch.mjs
 RUN node /app/patch.mjs
 
