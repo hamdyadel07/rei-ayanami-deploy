@@ -96,4 +96,49 @@ disp = disp.replace(parseAnchor, parseAnchor +
 fs.writeFileSync('magi/dispatcher.js', disp)
 console.log('[patch] sub-unit debug logging added')
 
+
+// 6) interactive/list payloads show up as empty bubbles on some WhatsApp clients -> plain text
+let sock2 = fs.readFileSync('magi/socket.js', 'utf8')
+const sendAnchor2 = '  async send(jid, { quoted, messageId, additionalNodes = [], ...options } = {}) {\n    if (this.#shouldUseFloating(jid, quoted)) {'
+if (!sock2.includes(sendAnchor2)) fail('interactive send anchor missing')
+const plainMethod = [
+  '  #plainText () {',
+  '    const parts = []',
+  "    if (this.#title) parts.push('*' + this.#title + '*')",
+  '    if (this.#subtitle) parts.push(this.#subtitle)',
+  '    if (this.#body) parts.push(this.#rawBody ? this.#body : formatFrame(this.#body, this.#cfg))',
+  '    for (const card of this.#cards) {',
+  '      const lines = []',
+  "      if (card.title) lines.push('*' + card.title + '*')",
+  '      if (card.body) lines.push(card.body)',
+  "      if (lines.length) parts.push(lines.join('\\n'))",
+  '    }',
+  '    for (const btn of this.#buttons) {',
+  '      let params = {}',
+  "      try { params = JSON.parse(btn?.buttonParamsJson || '{}') } catch {}",
+  '      if (Array.isArray(params.sections) && params.sections.length) {',
+  '        for (const section of params.sections) {',
+  "          const rows = (section.rows || []).map((r) => '• ' + (r.title || r.id || '') + (r.description ? ' - ' + r.description : ''))",
+  "          if (rows.length) parts.push((section.title ? '*' + section.title + '*\\n' : '') + rows.join('\\n'))",
+  '        }',
+  '        continue',
+  '      }',
+  "      const label = params.display_text || params.text || btn?.text || btn?.title || ''",
+  "      if (label) parts.push('• ' + label)",
+  '    }',
+  "    const out = parts.filter(Boolean).join('\\n\\n')",
+  "    return out || ' '",
+  '  }',
+  '',
+  '  async send(jid, { quoted, messageId, additionalNodes = [], ...options } = {}) {',
+  '    return this.#sock.sendMessage(jid, { text: this.#plainText() }, { quoted: quoted?.raw || quoted, ...options })',
+  '  }',
+  '',
+  '  async sendInteractive(jid, { quoted, messageId, additionalNodes = [], ...options } = {}) {',
+  '    if (this.#shouldUseFloating(jid, quoted)) {'
+].join('\n')
+sock2 = sock2.replace(sendAnchor2, plainMethod)
+fs.writeFileSync('magi/socket.js', sock2)
+console.log('[patch] interactive replies now go out as plain text')
+
 console.log('[patch] done')
