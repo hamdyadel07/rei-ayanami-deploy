@@ -11,6 +11,7 @@ RUN git clone https://github.com/youssf354/Rei-Ayanami-Bot.git . \
  && rm -rf .git
 
 COPY profile /app/profile
+COPY welcome_natasha.png /app/image/welcome_natasha.png
 COPY patch.mjs /app/patch.mjs
 RUN node /app/patch.mjs
 
