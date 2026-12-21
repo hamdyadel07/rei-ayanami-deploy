@@ -204,4 +204,32 @@ fs.writeFileSync('magi/subunits.js', subSrc)
 console.log('[patch] sub-bot re-opens once after pairing')
 
 
+
+// 10) stop promoting the upstream WhatsApp channel
+let chCfg = fs.readFileSync('config.js', 'utf8')
+const chOld = [
+  '  channel: {',
+  '    enabled: true,',
+  "    jid: '120363411230730060@newsletter',",
+  "    name: 'Rei Ayanami | UNIT-00',",
+  "    url: 'https://whatsapp.com/channel/0029Vb8We2VKrWR2Z9E5KQ1P',",
+  '    mediaAnnotations: true',
+  '  },'
+].join('\n')
+if (!chCfg.includes(chOld)) fail('channel block not found')
+const chNew = [
+  '  channel: {',
+  '    enabled: false,',
+  "    jid: '120363411230730060@newsletter',",
+  "    name: 'Rei Ayanami | UNIT-00',",
+  "    url: '',",
+  '    mediaAnnotations: false',
+  '  },'
+].join('\n')
+chCfg = chCfg.replace(chOld, chNew)
+fs.writeFileSync('config.js', chCfg)
+const chNow = fs.readFileSync('config.js', 'utf8')
+if (!chNow.includes("    enabled: false,\n    jid: '120363411230730060@newsletter',")) fail('channel disable not written')
+console.log('[patch] channel -> enabled:false, url blank')
+
 console.log('[patch] done')
