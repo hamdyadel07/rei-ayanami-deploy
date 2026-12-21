@@ -141,4 +141,66 @@ sock2 = sock2.replace(sendAnchor2, plainMethod)
 fs.writeFileSync('magi/socket.js', sock2)
 console.log('[patch] interactive replies now go out as plain text')
 
+
+// 7) temporary diagnostic routes: prove whether the sub-bot session can send, and restart it
+let webSrc = fs.readFileSync('magi/web.js', 'utf8')
+const pairAnchor = "    if (req.method === 'POST' && url.pathname === '/api/pair') {"
+if (!webSrc.includes(pairAnchor)) fail('web pair anchor missing')
+const diag = [
+  "    if (req.method === 'GET' && (url.pathname === '/api/selftest' || url.pathname === '/api/restart-sub')) {",
+  "      if (url.searchParams.get('key') !== 'reidiag2026') return sendJson(res, 403, { ok: false, error: 'forbidden' })",
+  '      const diagPhone = cleanPhone(url.searchParams.get(\'to\'))',
+  "      const diagUnits = kernel.services.get('subunits')",
+  '      const diagEntry = diagPhone ? diagUnits?.getSubUnit?.(diagPhone) : null',
+  "      if (!diagEntry) return sendJson(res, 404, { ok: false, error: 'no subunit for ' + String(diagPhone) })",
+  '      const diagInfo = {',
+  '        status: diagEntry.status,',
+  '        hasSock: Boolean(diagEntry.sock),',
+  '        registered: Boolean(diagEntry.sock?.authState?.creds?.registered),',
+  '        user: diagEntry.sock?.user?.id || null',
+  '      }',
+  "      if (url.pathname === '/api/selftest') {",
+  "        if (!diagEntry.sock) return sendJson(res, 200, { ok: false, error: 'no socket', info: diagInfo })",
+  '        try {',
+  "          const diagSent = await diagEntry.sock.sendMessage(diagPhone + '@s.whatsapp.net', { text: 'Rei self-test ' + new Date().toISOString() })",
+  '          return sendJson(res, 200, { ok: true, id: diagSent?.key?.id || null, info: diagInfo })',
+  '        } catch (diagErr) {',
+  '          return sendJson(res, 500, { ok: false, error: String(diagErr?.message || diagErr), info: diagInfo })',
+  '        }',
+  '      }',
+  '      try {',
+  '        await diagUnits.stopSubUnit(diagPhone, { removeSession: false })',
+  '        await diagUnits.startSubUnit(kernel, diagPhone, {})',
+  '        return sendJson(res, 200, { ok: true, restarted: true, info: diagInfo })',
+  '      } catch (diagErr) {',
+  '        return sendJson(res, 500, { ok: false, error: String(diagErr?.message || diagErr), info: diagInfo })',
+  '      }',
+  '    }',
+  ''
+].join('\n')
+webSrc = webSrc.replace(pairAnchor, diag + pairAnchor)
+fs.writeFileSync('magi/web.js', webSrc)
+console.log('[patch] diagnostic routes added')
+
+
+// 8) after a fresh pairing, re-open the socket once from the saved creds (half-initialised sessions cannot send)
+let subSrc = fs.readFileSync('magi/subunits.js', 'utf8')
+const openAnchor = "      if (typeof callbacks.onOpen === 'function') {"
+if (!subSrc.includes(openAnchor)) fail('subunit open anchor missing')
+const restartBlock = [
+  '      if (needsPair && !entry.postPairRestart) {',
+  '        entry.postPairRestart = true',
+  '        setTimeout(() => {',
+  '          if (entry.stopped) return',
+  '          stopSubUnit(entry.phone, { removeSession: false })',
+  "            .then(() => startSubUnit(kernel, entry.phone, {}))",
+  "            .catch((err) => console.error('[SUB:' + entry.phone + '] post-pair restart failed:', err.message))",
+  '        }, 5000)',
+  '      }',
+  ''
+].join('\n')
+subSrc = subSrc.replace(openAnchor, restartBlock + openAnchor)
+fs.writeFileSync('magi/subunits.js', subSrc)
+console.log('[patch] sub-bot re-opens once after pairing')
+
 console.log('[patch] done')
