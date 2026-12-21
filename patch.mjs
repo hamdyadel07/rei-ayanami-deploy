@@ -236,11 +236,11 @@ console.log('[patch] channel -> enabled:false, url blank')
 // 11) rename the bot to Natasha (display strings only)
 let nameCfg = fs.readFileSync('config.js', 'utf8')
 const nameEdits = [
-  ["    name: 'Rei Ayanami',", "    name: 'ناتاشا',"],
-  ["    footer: 'MAGI | UNIT-00',", "    footer: 'ناتاشا',"],
-  ["    header: '「 00 」 𝐑𝐞𝐢 𝐀𝐲𝐚𝐧𝐚𝐦𝐢',", "    header: '「 ن 」 ناتاشا',"],
-  ["    footer: '𝙼𝙰𝙶𝙸 ⦂ 𝚄𝙽𝙸𝚃-𝟶𝟶',", "    footer: 'ناتاشا',"],
-  ["      title: 'Rei Ayanami | UNIT-00',", "      title: 'ناتاشا',"],
+  ["    name: 'Rei Ayanami',", "    name: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
+  ["    footer: 'MAGI | UNIT-00',", "    footer: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
+  ["    header: '「 00 」 𝐑𝐞𝐢 𝐀𝐲𝐚𝐧𝐚𝐦𝐢',", "    header: '「 ن 」 𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
+  ["    footer: '𝙼𝙰𝙶𝙸 ⦂ 𝚄𝙽𝙸𝚃-𝟶𝟶',", "    footer: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
+  ["      title: 'Rei Ayanami | UNIT-00',", "      title: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪',"],
   ["      subtitle: 'MAGI System',", "      subtitle: 'Natasha',"],
   ["  wakeWords: ['rei', 'ري'],", "  wakeWords: ['rei', 'ري', 'natasha', 'ناتاشا'],"]
 ]
@@ -253,8 +253,8 @@ console.log('[patch] bot renamed to ناتاشا (name, header, footer, reply ca
 
 let webHtml = fs.readFileSync('web/index.html', 'utf8')
 const htmlEdits = [
-  ['<title>MAGI // UNIT-00 — Rei Ayanami</title>', '<title>ناتاشا</title>'],
-  ['<h1 id="botTitle">Rei Ayanami</h1>', '<h1 id="botTitle">ناتاشا</h1>']
+  ['<title>MAGI // UNIT-00 — Rei Ayanami</title>', '<title>𝓝𝓪𝓽𝓪𝓼𝓱𝓪</title>'],
+  ['<h1 id="botTitle">Rei Ayanami</h1>', '<h1 id="botTitle">𝓝𝓪𝓽𝓪𝓼𝓱𝓪</h1>']
 ]
 for (const [from, to] of htmlEdits) {
   if (!webHtml.includes(from)) fail('html anchor missing: ' + from.slice(0, 40))
@@ -356,5 +356,60 @@ webSrc3 = webSrc3.replace("return sendJson(res, 200, { ok: true, id: diagSent?.k
   "return sendJson(res, 200, { ok: true, id: diagSent?.key?.id || null, inspect: diagInspect, info: diagInfo })")
 fs.writeFileSync('magi/web.js', webSrc3)
 console.log('[patch] selftest reports context; profile read-back added')
+
+// 14) reply-card image rotates through the four Natasha portraits, one per message
+let rotCfg = fs.readFileSync('config.js', 'utf8')
+const rotAnchor = "      thumbnail: './image/rei.png'"
+if (!rotCfg.includes(rotAnchor)) fail('reply card thumbnail anchor missing')
+rotCfg = rotCfg.replace(rotAnchor, [
+  "      thumbnail: './profile/natasha-1.jpg',",
+  "      rotateThumbs: [",
+  "        './profile/natasha-1.jpg',",
+  "        './profile/natasha-2.jpg',",
+  "        './profile/natasha-3.jpg',",
+  "        './profile/natasha-4.jpg'",
+  "      ]"
+].join('\n'))
+const bootAnchor = "    bootImage: './image/text.png',"
+if (!rotCfg.includes(bootAnchor)) fail('bootImage anchor missing')
+rotCfg = rotCfg.replace(bootAnchor, "    bootImage: './profile/natasha-1.jpg',")
+fs.writeFileSync('config.js', rotCfg)
+console.log('[patch] reply card rotates natasha-1..4 per message; boot image is natasha-1')
+
+let sock4 = fs.readFileSync('magi/socket.js', 'utf8')
+const thumbAnchor = "    const card = cfg.appearance?.replyCard\n    const thumbSource = String(card?.thumbnail || card?.thumbnailUrl || '').trim()"
+if (!sock4.includes(thumbAnchor)) fail('reply card thumb anchor missing')
+const thumbPatch = [
+  "    const card = cfg.appearance?.replyCard",
+  "    const rotateThumbs = Array.isArray(card?.rotateThumbs)",
+  "      ? card.rotateThumbs.map((v) => String(v || '').trim()).filter(Boolean)",
+  "      : []",
+  "    if (rotateThumbs.length > 1) {",
+  "      const nextIdx = (Number(globalThis.__natashaThumbIdx ?? -1) + 1) % rotateThumbs.length",
+  "      globalThis.__natashaThumbIdx = nextIdx",
+  "      card.thumbnail = rotateThumbs[nextIdx]",
+  "    }",
+  "    const thumbSource = String(card?.thumbnail || card?.thumbnailUrl || '').trim()"
+].join('\n')
+sock4 = sock4.replace(thumbAnchor, thumbPatch)
+fs.writeFileSync('magi/socket.js', sock4)
+console.log('[patch] reply thumb rotates per message')
+
+// 15) last visible places the old name shows: .lid footer, sticker pack name, browser string
+let lidSrc = fs.readFileSync('units/tools/lid.js', 'utf8')
+if (!lidSrc.includes("footer: 'MAGI | UNIT-00'")) fail('lid footer anchor missing')
+lidSrc = lidSrc.split("footer: 'MAGI | UNIT-00'").join("footer: '𝓝𝓪𝓽𝓪𝓼𝓱𝓪'")
+fs.writeFileSync('units/tools/lid.js', lidSrc)
+
+let stkSrc = fs.readFileSync('units/media/asticker.js', 'utf8')
+if (!stkSrc.includes("packname = 'Rei Bot'")) fail('sticker pack name anchor missing')
+stkSrc = stkSrc.split("'Rei Bot'").join("'𝓝𝓪𝓽𝓪𝓼𝓱𝓪'")
+fs.writeFileSync('units/media/asticker.js', stkSrc)
+
+let lastCfg = fs.readFileSync('config.js', 'utf8')
+if (!lastCfg.includes("browser: ['Rei-Unit00'")) fail('browser anchor missing')
+lastCfg = lastCfg.replace("browser: ['Rei-Unit00'", "browser: ['Natasha-Unit00'")
+fs.writeFileSync('config.js', lastCfg)
+console.log('[patch] remaining old-name strings replaced (.lid footer, sticker pack, browser)')
 
 console.log('[patch] done')
