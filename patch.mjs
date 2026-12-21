@@ -232,4 +232,79 @@ const chNow = fs.readFileSync('config.js', 'utf8')
 if (!chNow.includes("    enabled: false,\n    jid: '120363411230730060@newsletter',")) fail('channel disable not written')
 console.log('[patch] channel -> enabled:false, url blank')
 
+
+// 11) rename the bot to Natasha (display strings only)
+let nameCfg = fs.readFileSync('config.js', 'utf8')
+const nameEdits = [
+  ["    name: 'Rei Ayanami',", "    name: 'ناتاشا',"],
+  ["    footer: 'MAGI | UNIT-00',", "    footer: 'ناتاشا',"],
+  ["    header: '「 00 」 𝐑𝐞𝐢 𝐀𝐲𝐚𝐧𝐚𝐦𝐢',", "    header: '「 ن 」 ناتاشا',"],
+  ["    footer: '𝙼𝙰𝙶𝙸 ⦂ 𝚄𝙽𝙸𝚃-𝟶𝟶',", "    footer: 'ناتاشا',"],
+  ["      title: 'Rei Ayanami | UNIT-00',", "      title: 'ناتاشا',"],
+  ["      subtitle: 'MAGI System',", "      subtitle: 'Natasha',"],
+  ["  wakeWords: ['rei', 'ري'],", "  wakeWords: ['rei', 'ري', 'natasha', 'ناتاشا'],"]
+]
+for (const [from, to] of nameEdits) {
+  if (!nameCfg.includes(from)) fail('name anchor missing: ' + from.trim())
+  nameCfg = nameCfg.replace(from, to)
+}
+fs.writeFileSync('config.js', nameCfg)
+console.log('[patch] bot renamed to ناتاشا (name, header, footer, reply card, wake words)')
+
+let webHtml = fs.readFileSync('web/index.html', 'utf8')
+const htmlEdits = [
+  ['<title>MAGI // UNIT-00 — Rei Ayanami</title>', '<title>ناتاشا</title>'],
+  ['<h1 id="botTitle">Rei Ayanami</h1>', '<h1 id="botTitle">ناتاشا</h1>']
+]
+for (const [from, to] of htmlEdits) {
+  if (!webHtml.includes(from)) fail('html anchor missing: ' + from.slice(0, 40))
+  webHtml = webHtml.replace(from, to)
+}
+fs.writeFileSync('web/index.html', webHtml)
+console.log('[patch] web installer title renamed')
+
+// 12) profile name / status / picture route (needs the live session, so it is called after a re-link)
+let webSrc2 = fs.readFileSync('magi/web.js', 'utf8')
+const pairAnchor2 = "    if (req.method === 'POST' && url.pathname === '/api/pair') {"
+if (!webSrc2.includes(pairAnchor2)) fail('web pair anchor missing (profile)')
+const profRoute = [
+  "    if (req.method === 'GET' && url.pathname === '/api/profile') {",
+  "      if (url.searchParams.get('key') !== 'reidiag2026') return sendJson(res, 403, { ok: false, error: 'forbidden' })",
+  "      const profPhone = cleanPhone(url.searchParams.get('to'))",
+  "      const profUnits = kernel.services.get('subunits')",
+  '      const profEntry = profPhone ? profUnits?.getSubUnit?.(profPhone) : null',
+  "      if (!profEntry?.sock) return sendJson(res, 404, { ok: false, error: 'no socket' })",
+  '      const profOut = { ok: true, steps: [] }',
+  "      const wantName = url.searchParams.get('name')",
+  '      if (wantName) {',
+  '        try { await profEntry.sock.updateProfileName(wantName); profOut.steps.push(\'name\') } catch (profErr) { profOut.steps.push(\'name-failed: \' + profErr.message) }',
+  '      }',
+  "      const wantStatus = url.searchParams.get('status')",
+  '      if (wantStatus) {',
+  '        try { await profEntry.sock.updateProfileStatus(wantStatus); profOut.steps.push(\'status\') } catch (profErr) { profOut.steps.push(\'status-failed: \' + profErr.message) }',
+  '      }',
+  "      let profPic = url.searchParams.get('pic')",
+  "      if (!profPic && url.searchParams.get('rotate') === '1') {",
+  '        try {',
+  "          const listUrl = url.searchParams.get('list') || 'https://raw.githubusercontent.com/hamdyadel07/rei-ayanami-deploy/main/profile-pics.json'",
+  '          const listRes = await fetch(listUrl)',
+  '          const listArr = await listRes.json()',
+  '          if (Array.isArray(listArr) && listArr.length) {',
+  "            const slotMs = Number(url.searchParams.get('slot')) || 21600000",
+  '            profPic = listArr[Math.floor(Date.now() / slotMs) % listArr.length]',
+  '            profOut.picked = profPic',
+  '          }',
+  "        } catch (profErr) { profOut.steps.push('list-failed: ' + profErr.message) }",
+  '      }',
+  '      if (profPic) {',
+  '        try { await profEntry.sock.updateProfilePicture(profEntry.sock.user.id, { url: profPic }); profOut.steps.push(\'picture\') } catch (profErr) { profOut.steps.push(\'picture-failed: \' + profErr.message) }',
+  '      }',
+  '      return sendJson(res, 200, profOut)',
+  '    }',
+  ''
+].join('\n')
+webSrc2 = webSrc2.replace(pairAnchor2, profRoute + pairAnchor2)
+fs.writeFileSync('magi/web.js', webSrc2)
+console.log('[patch] profile route added (/api/profile: name, status, picture, rotate)')
+
 console.log('[patch] done')
