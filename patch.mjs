@@ -1,16 +1,16 @@
 import fs from 'node:fs'
 
-const OWNERS = ['201550516091', '201104204719']
+const OWNER = '201550516091'
 const fail = (m) => { console.error('[patch] FAILED: ' + m); process.exit(1) }
 
 // 1) owners: only his number
 let cfg = fs.readFileSync('config.js', 'utf8')
 const re = /owners:\s*\[[^\]]*\]/
 if (!re.test(cfg)) fail('owners block not found')
-cfg = cfg.replace(re, "owners: [\n" + OWNERS.map((o) => "    '" + o + "'").join(",\n") + "\n  ]")
+cfg = cfg.replace(re, "owners: [\n    '" + OWNER + "'\n  ]")
 fs.writeFileSync('config.js', cfg)
 cfg = fs.readFileSync('config.js', 'utf8')
-for (const o of OWNERS) { if (!cfg.includes("'" + o + "'")) fail('owner not written: ' + o) }
+if (!cfg.includes("'" + OWNER + "'")) fail('owner not written')
 console.log('[patch] owners -> ' + cfg.match(re)[0].replace(/\s+/g, ' '))
 
 // 2) drop the view-once extractor unit
@@ -203,13 +203,5 @@ subSrc = subSrc.replace(openAnchor, restartBlock + openAnchor)
 fs.writeFileSync('magi/subunits.js', subSrc)
 console.log('[patch] sub-bot re-opens once after pairing')
 
-
-// 9) sub-bot access mode: owner only by default
-let subSet = fs.readFileSync('magi/subbotSettings.js', 'utf8')
-const modeAnchor = "  return VALID_MODES.has(mode) ? mode : 'all'"
-if (!subSet.includes(modeAnchor)) fail('subbotSettings default anchor missing')
-subSet = subSet.replace(modeAnchor, "  return VALID_MODES.has(mode) ? mode : 'owner'")
-fs.writeFileSync('magi/subbotSettings.js', subSet)
-console.log('[patch] sub-bot default access mode is owner-only')
 
 console.log('[patch] done')
