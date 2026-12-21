@@ -307,4 +307,54 @@ webSrc2 = webSrc2.replace(pairAnchor2, profRoute + pairAnchor2)
 fs.writeFileSync('magi/web.js', webSrc2)
 console.log('[patch] profile route added (/api/profile: name, status, picture, rotate)')
 
+
+// 13) hard guard: never let a newsletter/channel badge through, plus profile/message read-back
+let sock3 = fs.readFileSync('magi/socket.js', 'utf8')
+const guardAnchor = [
+  '    if (!isControlMessage && cfg.channel?.enabled && cfg.channel?.jid) {',
+  '      payload.contextInfo = {'
+].join('\n')
+if (!sock3.includes(guardAnchor)) fail('channel gate anchor missing')
+const guardBlock = [
+  '    if (payload.contextInfo?.forwardedNewsletterMessageInfo && !(cfg.channel?.enabled && cfg.channel?.jid)) {',
+  '      delete payload.contextInfo.forwardedNewsletterMessageInfo',
+  '      if (payload.contextInfo.forwardingScore === 1) {',
+  '        delete payload.contextInfo.forwardingScore',
+  '        delete payload.contextInfo.isForwarded',
+  '      }',
+  '    }',
+  ''
+].join('\n')
+sock3 = sock3.replace(guardAnchor, guardBlock + guardAnchor)
+fs.writeFileSync('magi/socket.js', sock3)
+console.log('[patch] newsletter badge hard-stripped when channel is disabled')
+
+let webSrc3 = fs.readFileSync('magi/web.js', 'utf8')
+const profSocketCheck = "      if (!profEntry?.sock) return sendJson(res, 404, { ok: false, error: 'no socket' })\n"
+if (!webSrc3.includes(profSocketCheck)) fail('profile socket check anchor missing')
+const inspectBlock = [
+  "      if (url.searchParams.get('read') === '1') {",
+  '        const readOut = { ok: true }',
+  "        try { readOut.profileName = profEntry.sock.user?.name || null } catch (readErr) { readOut.profileName = 'err: ' + readErr.message }",
+  '        try { const st = await profEntry.sock.fetchStatus(profEntry.sock.user.id); readOut.status = st?.status || null } catch (readErr) { readOut.status = \'err: \' + readErr.message }',
+  "        try { readOut.picture = await profEntry.sock.profilePictureUrl(profEntry.sock.user.id, 'image') } catch (readErr) { readOut.picture = 'err: ' + readErr.message }",
+  '        return sendJson(res, 200, readOut)',
+  '      }',
+  ''
+].join('\n')
+webSrc3 = webSrc3.replace(profSocketCheck, profSocketCheck + inspectBlock)
+
+const selftestBody = "          const diagSent = await diagEntry.sock.sendMessage(diagPhone + '@s.whatsapp.net', { text: 'Rei self-test ' + new Date().toISOString() })"
+if (!webSrc3.includes(selftestBody)) fail('selftest send anchor missing')
+webSrc3 = webSrc3.replace(selftestBody, [
+  "          const diagText = url.searchParams.get('text') || ('self-test ' + new Date().toISOString())",
+  "          const diagSent = await diagEntry.sock.sendMessage(diagPhone + '@s.whatsapp.net', { text: diagText })",
+  '          const diagCtx = diagSent?.message?.extendedTextMessage?.contextInfo || null',
+  '          const diagInspect = diagCtx ? { keys: Object.keys(diagCtx), newsletter: diagCtx.forwardedNewsletterMessageInfo || null, isForwarded: diagCtx.isForwarded || false, forwardingScore: diagCtx.forwardingScore || 0 } : null'
+].join('\n'))
+webSrc3 = webSrc3.replace("return sendJson(res, 200, { ok: true, id: diagSent?.key?.id || null, info: diagInfo })",
+  "return sendJson(res, 200, { ok: true, id: diagSent?.key?.id || null, inspect: diagInspect, info: diagInfo })")
+fs.writeFileSync('magi/web.js', webSrc3)
+console.log('[patch] selftest reports context; profile read-back added')
+
 console.log('[patch] done')
