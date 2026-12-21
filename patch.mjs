@@ -429,7 +429,7 @@ fs.writeFileSync('units/toggles/welcome.js', welSrc)
 console.log('[patch] welcome/leave cards use the Natasha art; avatar circle moved to the clear corner')
 
 
-// 17) every menu reply carries its category picture (image message first, then the plain-text list)
+// 17) menu replies carry their category picture in the same message (image + caption), long menus fall back to image then text
 let menuSrc = fs.readFileSync('units/system/menu.js', 'utf8')
 const menuAnchor = [
   "const MENU_IMAGES = {",
@@ -466,17 +466,26 @@ let sock5 = fs.readFileSync('magi/socket.js', 'utf8')
 const menuSendAnchor = "    return this.#sock.sendMessage(jid, { text: this.#plainText() }, { quoted: quoted?.raw || quoted, ...options })"
 if (!sock5.includes(menuSendAnchor)) fail('interactive send anchor missing')
 const menuSendNew = [
-  "    if (this.#media?.image) {",
+  "    const menuBody = this.#plainText()",
+  "    const menuImg = this.#media?.image",
+  "    if (menuImg) {",
+  "      if (menuBody.length <= 900) {",
+  "        try {",
+  "          return await this.#sock.sendMessage(jid, { image: menuImg, caption: menuBody }, { quoted: quoted?.raw || quoted, ...options })",
+  "        } catch (capErr) {",
+  "          console.log('[MENU-IMG] caption send failed: ' + capErr.message)",
+  "        }",
+  "      }",
   "      try {",
-  "        await this.#sock.sendMessage(jid, { image: this.#media.image }, { quoted: quoted?.raw || quoted })",
+  "        await this.#sock.sendMessage(jid, { image: menuImg }, { quoted: quoted?.raw || quoted })",
   "      } catch (imgErr) {",
-  "        console.log('[MENU-IMG] failed: ' + imgErr.message)",
+  "        console.log('[MENU-IMG] image send failed: ' + imgErr.message)",
   "      }",
   "    }",
-  "    return this.#sock.sendMessage(jid, { text: this.#plainText() }, { quoted: quoted?.raw || quoted, ...options })",
+  "    return await this.#sock.sendMessage(jid, { text: menuBody }, { quoted: quoted?.raw || quoted, ...options })",
 ].join('\n')
 sock5 = sock5.replace(menuSendAnchor, menuSendNew)
 fs.writeFileSync('magi/socket.js', sock5)
-console.log('[patch] menu replies send the category image before the text')
+console.log('[patch] menu replies send image + caption in one message')
 
 console.log('[patch] done')
